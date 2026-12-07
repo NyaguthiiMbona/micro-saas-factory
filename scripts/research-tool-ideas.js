@@ -413,7 +413,6 @@ async function scrapePage(url) {
   return { ...result, fromCache: false };
 }
 
-
 function normaliseResult(result, query, retrievedAt) {
   const url = normaliseUrl(result.url);
 
@@ -480,7 +479,6 @@ async function discoverProblems(state) {
         usableSources: discoveredSources.length,
         status: "COMPLETED"
       });
-
     } catch (error) {
       const message = error.name === "TimeoutError"
         ? "The discovery search timed out."
@@ -521,7 +519,6 @@ async function discoverProblems(state) {
     uniqueSourcesCollected: sources.length,
     queryResults,
     sources,
-
     limitations: [
       "Discovery uses search-result titles and descriptions.",
       "Search results are not verified customer interviews.",
