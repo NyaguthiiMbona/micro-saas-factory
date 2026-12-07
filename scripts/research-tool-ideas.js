@@ -414,8 +414,6 @@ async function scrapePage(url) {
 }
 
 function normaliseResult(result, query, retrievedAt) {
-  
-function normaliseResult(result, query, retrievedAt) {
   const url = normaliseUrl(result.url);
 
   if (!url) {
@@ -532,6 +530,7 @@ async function discoverProblems(state) {
     ]
   };
 }
+
 
 
 function classifySource(title, description, content, url) {
