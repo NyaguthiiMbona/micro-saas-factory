@@ -47,7 +47,7 @@ jobs:
           test -f scripts/research-tool-ideas.js
 
       - name: Generate Tool Specification
-        if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.generate_tool) }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.generate_tool }}
         run: node scripts/ai-generate-tool.js
 
       - name: Run Research Scoring Engine
