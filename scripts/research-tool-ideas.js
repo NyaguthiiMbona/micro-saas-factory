@@ -18,6 +18,11 @@ const FIRECRAWL_SCRAPE_URL = "https://api.firecrawl.dev/v2/scrape";
 const RESULTS_PER_SEARCH = 5;
 const MAX_SEARCHES_PER_CANDIDATE = 3;
 const MAX_PAGES_TO_INSPECT_PER_CANDIDATE = 2;
+const DISCOVERY_SEARCH_QUERIES = [
+  'site:reddit.com/r/smallbusiness small business owners manual repetitive administrative tasks spreadsheet problems',
+  'site:reddit.com/r/freelance freelancers repetitive admin work invoicing client management time consuming',
+  'small business owners recurring operational problems manual processes software workarounds discussions'
+];
 const MAX_PAGE_CONTENT_CHARS = 6000;
 const REQUEST_TIMEOUT_MS = 30000;
 const SEARCH_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
