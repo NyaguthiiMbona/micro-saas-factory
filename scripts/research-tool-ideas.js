@@ -413,6 +413,7 @@ async function scrapePage(url) {
   return { ...result, fromCache: false };
 }
 
+
 function normaliseResult(result, query, retrievedAt) {
   const url = normaliseUrl(result.url);
 
@@ -530,8 +531,6 @@ async function discoverProblems(state) {
     ]
   };
 }
-
-
 
 function classifySource(title, description, content, url) {
   const titleText = String(title || "").toLowerCase();
