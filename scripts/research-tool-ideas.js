@@ -419,9 +419,7 @@ function normaliseResult(result, query, retrievedAt) {
   if (!url) {
     return null;
   }
-  async function discoverProblems(state) {
-  const sourcesByUrl = new Map();
-  const queryResults = [];
+  
 
   for (const query of DISCOVERY_SEARCH_QUERIES) {
     if (state.stopSearch) break;
@@ -444,7 +442,9 @@ function normaliseResult(result, query, retrievedAt) {
         const source = normaliseResult(item, query, retrievedAt);
 
         if (!source) continue;
-
+    async function discoverProblems(state) {
+  const sourcesByUrl = new Map();
+  const queryResults = [];
         const existing = sourcesByUrl.get(source.url);
 
         if (existing) {
@@ -1155,7 +1155,7 @@ async function researchCandidate(candidate, state) {
   }
 }
 
-async function async function main() {
+async function main() {
   loadResearchCache();
   validateInstructions();
 
