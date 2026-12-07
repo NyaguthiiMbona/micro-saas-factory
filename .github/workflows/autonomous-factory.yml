@@ -87,7 +87,7 @@ jobs:
           retention-days: 7
 
       - name: Save Generated Specifications
-        if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.generate_tool) }}
+        if: if: ${{ github.event_name == 'workflow_dispatch' && inputs.generate_tool }} && inputs.generate_tool) }}
         uses: actions/upload-artifact@v4
         with:
           name: generated-tool-specifications
