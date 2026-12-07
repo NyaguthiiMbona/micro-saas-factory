@@ -149,10 +149,8 @@ const REQUIRED_EVIDENCE = [
 
 function readSpecifications() {
   if (!fs.existsSync(SPEC_DIRECTORY)) {
-    throw new Error(
-      "Generated specifications directory not found. " +
-      "Run the specification generator first."
-    );
+    console.log("No generated specifications directory found.");
+    return [];
   }
 
   const files = fs.readdirSync(SPEC_DIRECTORY)
@@ -160,7 +158,8 @@ function readSpecifications() {
     .sort();
 
   if (files.length === 0) {
-    throw new Error("No specification JSON files were found.");
+    console.log("No generated specifications found.");
+    return [];
   }
 
   return files.map((file) => {
@@ -186,7 +185,6 @@ function readSpecifications() {
     return { file, specification };
   });
 }
-
 function validateInstructions() {
   if (!fs.existsSync(INSTRUCTIONS_PATH)) {
     throw new Error(
@@ -421,6 +419,105 @@ function normaliseResult(result, query, retrievedAt) {
   if (!url) {
     return null;
   }
+  async function discoverProblems(state) {
+  const sourcesByUrl = new Map();
+  const queryResults = [];
+
+  for (const query of DISCOVERY_SEARCH_QUERIES) {
+    if (state.stopSearch) break;
+
+    try {
+      console.log(`Discovering business problems: ${query}`);
+
+      const result = await searchWeb(query);
+      const retrievedAt = new Date().toISOString();
+
+      state.successfulSearches += 1;
+
+      if (result.creditsUsed !== null) {
+        state.reportedCreditsUsed += result.creditsUsed;
+      }
+
+      const discoveredSources = [];
+
+      for (const item of result.results) {
+        const source = normaliseResult(item, query, retrievedAt);
+
+        if (!source) continue;
+
+        const existing = sourcesByUrl.get(source.url);
+
+        if (existing) {
+          if (!existing.matchedQueries.includes(query)) {
+            existing.matchedQueries.push(query);
+          }
+        } else {
+          sourcesByUrl.set(source.url, {
+            ...source,
+            matchedQueries: [query]
+          });
+        }
+
+        discoveredSources.push(source.url);
+      }
+
+      queryResults.push({
+        query,
+        resultCount: result.results.length,
+        usableSources: discoveredSources.length,
+        status: "COMPLETED"
+      });
+
+    } catch (error) {
+      const message = error.name === "TimeoutError"
+        ? "The discovery search timed out."
+        : error.message;
+
+      queryResults.push({
+        query,
+        resultCount: 0,
+        usableSources: 0,
+        status: "FAILED",
+        error: message
+      });
+
+      state.errors.push({
+        stage: "problem_discovery",
+        query,
+        message,
+        recordedAt: new Date().toISOString()
+      });
+
+      console.error(`Problem discovery failed: ${message}`);
+
+      if (error.stopResearch) {
+        state.stopSearch = true;
+        state.stopReason = message;
+      }
+    }
+  }
+
+  const sources = [...sourcesByUrl.values()];
+
+  return {
+    status: sources.length > 0
+      ? "POTENTIAL_PROBLEMS_DISCOVERED"
+      : "NO_USABLE_DISCOVERY_RESULTS",
+
+    searchesAttempted: queryResults.length,
+    uniqueSourcesCollected: sources.length,
+    queryResults,
+    sources,
+
+    limitations: [
+      "Discovery uses search-result titles and descriptions.",
+      "Search results are not verified customer interviews.",
+      "Repeated search results do not establish independent customer demand.",
+      "No willingness to pay has been established.",
+      "Problem themes require human review before product selection."
+    ]
+  };
+}
 
   return {
     type: "WEB_SEARCH_RESULT",
@@ -1058,14 +1155,13 @@ async function researchCandidate(candidate, state) {
   }
 }
 
-async function main() {
+async function async function main() {
   loadResearchCache();
   validateInstructions();
 
-  const specifications = readSpecifications();
-
   fs.mkdirSync(REPORT_DIRECTORY, { recursive: true });
 
+  const specifications = readSpecifications();
   const candidates = specifications.map(createCandidate);
 
   const state = {
@@ -1079,7 +1175,10 @@ async function main() {
     inspectionStopReason: null
   };
 
+  const problemDiscovery = await discoverProblems(state);
+
   for (const candidate of candidates) {
+    if (state.stopSearch && state.stopInspection) break;
     await researchCandidate(candidate, state);
   }
 
@@ -1093,18 +1192,21 @@ async function main() {
   );
 
   const report = {
-    reportVersion: 5,
+    reportVersion: 6,
     generatedAt: new Date().toISOString(),
 
-    status: researchedCandidates > 0
-      ? "PARTIAL_WEB_RESEARCH"
-      : "RESEARCH_REQUIRED",
+    status:
+      researchedCandidates > 0 || problemDiscovery.uniqueSourcesCollected > 0
+        ? "PARTIAL_WEB_RESEARCH"
+        : "RESEARCH_REQUIRED",
 
     instructionsFile: "specs/research/research-agent-instructions.md",
 
+    problemDiscovery,
+
     researchExecution: {
       completed: true,
-      mode: "FIRECRAWL_SEARCH_AND_LIMITED_SCRAPE",
+      mode: "INDEPENDENT_PROBLEM_DISCOVERY_AND_EXISTING_IDEA_RESEARCH",
       webResearchPerformed: state.successfulSearches > 0,
       provider: "Firecrawl",
       searchEndpoint: FIRECRAWL_SEARCH_URL,
@@ -1126,8 +1228,7 @@ async function main() {
       },
 
       reportedCreditsNote:
-        "Includes credit totals reported by successful API responses. " +
-        "Missing credit values are not assumed to be zero.",
+        "Includes credit totals reported by successful API responses. Missing credit values are not assumed to be zero.",
 
       stoppedSearchEarly: state.stopSearch,
       searchStopReason: state.stopReason,
@@ -1136,14 +1237,10 @@ async function main() {
       errors: state.errors,
 
       explanation:
-        "This report collects web-search sources and inspects a limited number " +
-        "of pages. It applies rule-based classifications with reasons and signals. " +
-        "It does not independently verify claims, measure actual search volume, " +
-        "interview customers, or establish willingness to pay.",
+        "The report includes independent searches for potential business problems and research into existing product specifications. Search results do not independently verify customer problems, measure actual search volume, or establish willingness to pay.",
 
       nextRequirement:
-        "Review source relevance and gather independent demand, pricing, " +
-        "competitor, feasibility, and customer-validation evidence."
+        "Review discovery sources, identify recurring problems, and validate customer demand, existing alternatives, pricing, and feasibility."
     },
 
     scoringMethod: {
@@ -1151,12 +1248,8 @@ async function main() {
       criteria: CRITERIA,
       approvalThreshold: 70,
       minimumEvidenceSources: 3,
-
       weightedScoreFormula:
-        "Sum(score / 5 * criterion weight) for scored criteria only. " +
-        "A definitive total is permitted only when every criterion " +
-        "has sufficient evidence.",
-
+        "Sum(score / 5 * criterion weight) for scored criteria only. A definitive total is permitted only when every criterion has sufficient evidence.",
       rules: [
         "Never invent evidence or numerical metrics.",
         "Missing evidence must remain null, not zero.",
@@ -1173,6 +1266,8 @@ async function main() {
     summary: {
       specificationsReviewed: candidates.length,
       researched: researchedCandidates,
+      discoverySourcesCollected: problemDiscovery.uniqueSourcesCollected,
+      discoverySearchesAttempted: problemDiscovery.searchesAttempted,
       uniqueSourcesCollected: totalUniqueSources,
       pagesInspected: state.pagesInspected,
       approved: 0,
@@ -1190,19 +1285,18 @@ async function main() {
 
   saveResearchCache();
 
-  console.log(`Specifications reviewed: ${candidates.length}`);
+  console.log("Research completed.");
+  console.log(`Existing specifications reviewed: ${candidates.length}`);
+  console.log(`Discovery searches attempted: ${problemDiscovery.searchesAttempted}`);
+  console.log(`Potential discovery sources collected: ${problemDiscovery.uniqueSourcesCollected}`);
   console.log(`Candidates with search evidence: ${researchedCandidates}`);
   console.log(`Successful Firecrawl searches: ${state.successfulSearches}`);
-  console.log(`Unique sources collected: ${totalUniqueSources}`);
   console.log(`Pages inspected: ${state.pagesInspected}`);
-  console.log("Candidates approved for building: 0");
   console.log(`Reported Firecrawl credits used: ${state.reportedCreditsUsed}`);
   console.log(`Search cache hits: ${cacheStats.searchHits}`);
   console.log(`Page cache hits: ${cacheStats.scrapeHits}`);
-  console.log(`Fresh search requests: ${cacheStats.freshSearchRequests}`);
-  console.log(`Fresh page inspections: ${cacheStats.freshScrapeRequests}`);
-  console.log(`Research cache saved to: ${CACHE_PATH}`);
   console.log(`Research report saved to: ${REPORT_PATH}`);
+  console.log(`Research cache saved to: ${CACHE_PATH}`);
 
   if (state.errors.length > 0) {
     console.warn(
