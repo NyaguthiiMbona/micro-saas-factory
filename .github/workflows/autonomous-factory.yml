@@ -1,3 +1,4 @@
+
 name: Autonomous Micro-SaaS Factory Pipeline
 
 on:
@@ -64,7 +65,6 @@ jobs:
             if (!fs.existsSync(file)) {
               throw new Error("Research report was not created.");
             }
-
             const report = JSON.parse(
               fs.readFileSync(file, "utf8")
             );
@@ -103,7 +103,6 @@ jobs:
 
           git add specs/generated/*.json
           git add specs/research/research-report.json
-
           if git diff --cached --quiet; then
             echo "No new files or changes to commit."
           else
@@ -142,7 +141,6 @@ jobs:
             console.log("Account ID present:", Boolean(process.env.CLOUDFLARE_ACCOUNT_ID));
             console.log("Account ID length:", (process.env.CLOUDFLARE_ACCOUNT_ID || "").length);
           '
-
           echo "Checking deployment script:"
           grep -nE 'Starting Cloudflare|Initiating deployment|wrangler|CLOUDFLARE_ACCOUNT_ID' scripts/deploy-cloudflare.js
 
